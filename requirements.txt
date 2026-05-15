@@ -1,0 +1,38 @@
+# =============================================================================
+# requirements.txt — shared Python dependencies
+# =============================================================================
+
+# HTTP
+httpx[http2]>=0.27.0
+requests>=2.31.0
+
+# Database
+psycopg2-binary>=2.9.9
+
+# Scheduler
+APScheduler>=3.10.4
+
+# NLP
+transformers>=4.40.0          # FinBERT via HuggingFace
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2.0                  # FinBERT inference backend (CPU-only, no CUDA bloat)
+vaderSentiment>=3.3.2         # fallback sentiment analyser
+sentencepiece>=0.2.0          # tokenizer dependency
+
+# Dashboard
+streamlit>=1.35.0
+plotly>=5.22.0
+pandas>=2.2.0
+
+# Timezone
+pytz>=2024.1
+tzdata>=2024.1
+
+# Utilities
+python-dotenv>=1.0.1
+tenacity>=8.3.0               # additional retry utilities (optional)
+
+# Computer Vision (Sentinel-2 tank detection)
+opencv-python-headless>=4.9.0 # Shadow detection, circle detection
+rasterio>=1.3.0               # GeoTIFF band extraction
+numpy>=1.26.0                 # Array operations for imagery
