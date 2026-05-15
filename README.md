@@ -2,8 +2,6 @@
 
 An automated, microservice-based platform for monitoring supply-side indicators in the crude oil market. This system aggregates official reports, macroeconomic data, real-time geopolitical sentiment, and **computer vision-based satellite imagery analysis** to provide early-warning signals for inventory drawdowns and price movements.
 
-![Dashboard Preview](https://via.placeholder.com/1000x500.png?text=Crude+Oil+Intelligence+Dashboard) *(Replace with actual screenshot)*
-
 ## 🌟 Key Features
 
 *   **🛰️ Satellite Inventory Analysis**: Automated pipeline that downloads Sentinel-2 optical imagery via the Copernicus Sentinel Hub Process API, isolates the Cushing, OK tank farm, and uses computer vision (Hough Circle Transform + Shadow Geometry) to estimate floating-roof tank fill levels.
@@ -35,8 +33,8 @@ The platform runs entirely in Docker and consists of the following components:
 
 1.  **Clone the repository:**
     ```bash
-    git clone https://github.com/yourusername/crude-oil-intel.git
-    cd crude-oil-intel
+    git clone https://github.com/hudaifa47/crude-spy.git
+    cd crude-spy
     ```
 
 2.  **Configure Environment Variables:**
@@ -44,7 +42,6 @@ The platform runs entirely in Docker and consists of the following components:
     ```bash
     cp .env.example .env
     ```
-    *Note: You must register for a free account at [Copernicus Data Space Ecosystem (CDSE)](https://dataspace.copernicus.eu/) to access Sentinel-2 imagery.*
 
 3.  **Build and Run the Stack:**
     ```bash
@@ -79,6 +76,3 @@ The platform runs entirely in Docker and consists of the following components:
 
 This software is for informational and educational purposes only. It does not constitute financial advice. The computer vision satellite estimates are highly experimental and subject to weather/cloud interference. Trade at your own risk.
 
-## 📄 License
-
-MIT License
