@@ -119,7 +119,7 @@ class DatabaseWriter:
                 %(lat)s, %(lon)s, %(processing_level)s,
                 %(cloud_cover_pct)s, %(raw_metadata)s, 'LIVE', 'PENDING'
             )
-            ON CONFLICT (product_id) DO UPDATE SET
+            ON CONFLICT (product_id, observation_ts) DO UPDATE SET
                 observation_ts  = EXCLUDED.observation_ts,
                 status          = 'LIVE',
                 ingested_at     = NOW()

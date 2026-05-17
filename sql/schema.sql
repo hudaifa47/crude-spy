@@ -35,8 +35,8 @@ CREATE TABLE market_signals (
 
     -- IST convenience column (generated, never stored twice)
     ts_ist          TIMESTAMPTZ GENERATED ALWAYS AS (ts AT TIME ZONE 'Asia/Kolkata') STORED,
-
-    PRIMARY KEY (id, ts)
+    PRIMARY KEY (id, ts),
+    UNIQUE (ts, source, metric_name)
 );
 
 -- Convert to hypertable — partition by week (price data is high-frequency)
@@ -92,7 +92,7 @@ CREATE TABLE satellite_inventory (
     id              BIGSERIAL,
     observation_ts  TIMESTAMPTZ     NOT NULL,           -- UTC acquisition time
     platform        TEXT            NOT NULL,           -- 'SENTINEL-1A', 'SENTINEL-2B', etc.
-    product_id      TEXT            UNIQUE NOT NULL,    -- Copernicus product UUID
+    product_id      TEXT            NOT NULL,           -- Copernicus product UUID
     tile_id         TEXT,                               -- e.g. '15SWC'
 
     -- Tank geometry inputs (one row per tank pad detected)
@@ -116,7 +116,8 @@ CREATE TABLE satellite_inventory (
     raw_metadata    JSONB,
     ingested_at     TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
 
-    PRIMARY KEY (id, observation_ts)
+    PRIMARY KEY (id, observation_ts),
+    UNIQUE (product_id, observation_ts)
 );
 
 SELECT create_hypertable(
@@ -150,7 +151,8 @@ CREATE TABLE geopolitical_events (
 
     -- Tagging
     tags            TEXT[],                             -- ['OPEC', 'HURRICANE', 'IRAN']
-    ingested_at     TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+    ingested_at     TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
+    UNIQUE (headline)
 );
 
 CREATE INDEX idx_geo_published ON geopolitical_events (published_at DESC);

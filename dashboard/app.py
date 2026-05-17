@@ -354,8 +354,8 @@ if not eia_df.empty:
     )
     st.plotly_chart(fig, use_container_width=True)
 
-    if not drawdown_df.empty and drawdown_df.iloc[-1]["ts_ist"] > (
-        pd.Timestamp.now(tz=IST) - pd.Timedelta(days=10)
+    if not drawdown_df.empty and pd.Timestamp(drawdown_df.iloc[-1]["ts_ist"]) > (
+        pd.Timestamp.now() - pd.Timedelta(days=10)
     ):
         st.error("🔴 **SUPPLY DRAWDOWN** — Cushing stocks fell >1 MMBbl in the last report.")
 

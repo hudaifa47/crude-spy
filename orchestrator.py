@@ -256,6 +256,7 @@ def build_scheduler() -> BlockingScheduler:
         name="EIA Cushing Inventory",
         misfire_grace_time=3600,       # allow up to 1h late start
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     # FRED USD/INR: Daily at 00:05 UTC
@@ -266,6 +267,7 @@ def build_scheduler() -> BlockingScheduler:
         name="FRED USD/INR Rate",
         misfire_grace_time=1800,
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     # FRED Fed Rate: Weekly, Monday 00:10 UTC
@@ -276,6 +278,7 @@ def build_scheduler() -> BlockingScheduler:
         name="FRED Federal Funds Rate",
         misfire_grace_time=3600,
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     # Copernicus: Every 6 hours (new S2 tiles arrive asynchronously)
@@ -285,6 +288,7 @@ def build_scheduler() -> BlockingScheduler:
         id="copernicus_s2",
         name="Copernicus Sentinel-2",
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
     scheduler.add_job(
         job_copernicus_sentinel1,
@@ -292,6 +296,7 @@ def build_scheduler() -> BlockingScheduler:
         id="copernicus_s1",
         name="Copernicus Sentinel-1 SAR",
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     # NewsAPI: Every 30 minutes
@@ -301,6 +306,7 @@ def build_scheduler() -> BlockingScheduler:
         id="news_sentiment",
         name="News Sentiment (NLP)",
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     # NOAA: Every hour
@@ -310,6 +316,7 @@ def build_scheduler() -> BlockingScheduler:
         id="noaa_hurricanes",
         name="NOAA Hurricane Alerts",
         max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
     )
 
     return scheduler
