@@ -23,6 +23,8 @@ sentencepiece>=0.2.0          # tokenizer dependency
 streamlit>=1.35.0
 plotly>=5.22.0
 pandas>=2.2.0
+folium>=0.16.0
+streamlit-folium>=0.20.0
 
 # Timezone
 pytz>=2024.1
@@ -36,3 +38,6 @@ tenacity>=8.3.0               # additional retry utilities (optional)
 opencv-python-headless>=4.9.0 # Shadow detection, circle detection
 rasterio>=1.3.0               # GeoTIFF band extraction
 numpy>=1.26.0                 # Array operations for imagery
+
+# Grid Power Pipeline (industrial load proxy)
+gridstatus>=0.28.0            # SPP + ERCOT grid data (LMP, load)

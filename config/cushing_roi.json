@@ -1,0 +1,10 @@
+{
+  "description": "Cushing, OK tank farm regions of interest. Coordinates are [longitude, latitude] pairs defining polygon vertices. Only detections inside these polygons will be kept.",
+  "clip_bbox": {
+    "lon_min": -96.80,
+    "lat_min": 35.94,
+    "lon_max": -96.72,
+    "lat_max": 36.02
+  },
+  "regions": []
+}

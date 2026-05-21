@@ -1,0 +1,73 @@
+{
+  "_generated": "Configured from SPP OASIS and ERCOT documentation",
+  "_instructions": "SPP nodes are OG&E settlement locations near Cushing, OK. ERCOT nodes are Houston load zone and trading hub.",
+  "_notes": {
+    "spp": "Cushing, OK is in Payne County, served by OG&E. Settlement locations near the tank farm and pipeline infrastructure include OGE substations and CSWS (Central and South West Services) nodes.",
+    "ercot": "LZ_HOUSTON is the Houston load zone (actual demand). HB_HOUSTON is the Houston trading hub (financial reference). COAST weather zone includes Houston and Ship Channel refineries."
+  },
+  "spp": {
+    "nodes": [
+      "CUSHING",
+      "OGE_CUSHING",
+      "CSWS_CUSHING",
+      "SEAWAY_CUSHING",
+      "KEYSTONECUSH"
+    ],
+    "load_zones": [
+      "SPP"
+    ],
+    "details": [
+      {
+        "location": "CUSHING",
+        "search_term": "cushing",
+        "notes": "Primary Cushing tank farm area settlement location"
+      },
+      {
+        "location": "OGE_CUSHING",
+        "search_term": "oge",
+        "notes": "Oklahoma Gas & Electric substation serving Cushing"
+      },
+      {
+        "location": "CSWS_CUSHING",
+        "search_term": "csws",
+        "notes": "Central and South West Services Cushing node"
+      },
+      {
+        "location": "SEAWAY_CUSHING",
+        "search_term": "seaway",
+        "notes": "Seaway Pipeline Cushing terminal power node"
+      },
+      {
+        "location": "KEYSTONECUSH",
+        "search_term": "keystone",
+        "notes": "Keystone-Cushing pipeline terminus"
+      }
+    ]
+  },
+  "ercot": {
+    "nodes": [
+      "LZ_HOUSTON",
+      "HB_HOUSTON"
+    ],
+    "load_zones": [
+      "COAST"
+    ],
+    "details": [
+      {
+        "location": "LZ_HOUSTON",
+        "search_term": "lz_houston",
+        "notes": "ERCOT Houston Load Zone — actual electricity demand for Houston metro, includes Ship Channel refineries"
+      },
+      {
+        "location": "HB_HOUSTON",
+        "search_term": "hb_houston",
+        "notes": "ERCOT Houston Trading Hub — weighted average of generation resource nodes around Houston"
+      },
+      {
+        "location": "COAST",
+        "search_term": "coast",
+        "notes": "ERCOT Coast Weather Zone — covers Houston, Galveston, Ship Channel area. Used for load_by_weather_zone queries."
+      }
+    ]
+  }
+}

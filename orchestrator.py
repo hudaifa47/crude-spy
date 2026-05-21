@@ -11,6 +11,9 @@ Job scheduler using APScheduler.  Each data source runs on its own cadence:
   Copernicus      Every 6h         New S2 scenes; 5-day revisit anyway
   NewsAPI         Every 30 min     Breaking geopolitical headlines
   NOAA Hurricanes Every 1h         NHC updates 4×/day during season
+  Grid SPP+ERCOT  Every 5 min      Real-time LMP/load (Cushing + Houston)
+  Weather (Meteo) Every 1h         Dry-bulb temp for HVAC normalization
+  Normalize       Every 15 min     Weather-strip grid → industrial proxy
 
 All jobs write results to TimescaleDB via the storage layer.
 """
@@ -151,17 +154,48 @@ def job_copernicus_sentinel2() -> None:
                 continue
             seen_dates.add(acq_date)
 
+            # Extract cloud cover from product attributes
+            attrs = {a.get("Name"): a.get("Value") for a in product.get("attributes", [])
+                     if isinstance(a, dict)}
+            cloud_cover = float(attrs.get("cloudCover", -1.0))
+
             # Download small Cushing clip (~2MB) via Sentinel Hub
             tiff_path = cop_client.download_cushing_clip(acq_ts, cfg["satellite_dir"])
             if tiff_path is None:
                 logger.warning("Skipping CV analysis for %s (clip download failed)", pname)
                 continue
 
+            # Attempt SAR fusion: find nearest Sentinel-1 acquisition within ±2 days
+            sar_tiff_path = None
+            try:
+                sar_date_df = db.query_df(
+                    "SELECT observation_ts::date AS acq_date "
+                    "FROM satellite_inventory "
+                    "WHERE platform = 'SENTINEL-1' "
+                    "  AND observation_ts BETWEEN %s::timestamp - INTERVAL '2 days' "
+                    "                          AND %s::timestamp + INTERVAL '2 days' "
+                    "ORDER BY ABS(EXTRACT(EPOCH FROM (observation_ts - %s::timestamp))) "
+                    "LIMIT 1",
+                    (acq_ts, acq_ts, acq_ts),
+                )
+                if sar_date_df is not None and not sar_date_df.empty:
+                    sar_date = str(sar_date_df.iloc[0]["acq_date"])
+                    logger.info("Found nearby SAR acquisition on %s for optical %s", sar_date, acq_date)
+                    sar_tiff_path = cop_client.download_cushing_sar_clip(sar_date, cfg["satellite_dir"])
+                    if sar_tiff_path is None:
+                        logger.warning("SAR clip download failed. Proceeding with optical-only.")
+                else:
+                    logger.info("No SAR acquisition within ±2 days of %s. Optical-only analysis.", acq_date)
+            except Exception as exc:
+                logger.warning("SAR lookup/download failed: %s. Optical-only.", exc)
+
             analysis = analyse_scene(
                 tiff_path=tiff_path,
                 product_id=pid,
                 scene_name=pname,
                 acquisition_ts=acq_ts,
+                cloud_cover_pct=cloud_cover,
+                sar_tiff_path=sar_tiff_path,
             )
 
             if analysis is not None:
@@ -173,15 +207,45 @@ def job_copernicus_sentinel2() -> None:
                     "unit":        "BBL",
                 }], source="COPERNICUS")
 
+                # Write satellite telemetry metrics for dashboard trust panel
+                db.upsert_market_signals([
+                    {
+                        "ts_utc":      acq_ts,
+                        "metric_name": "cushing_satellite_tanks_detected",
+                        "value":       analysis.tanks_detected,
+                        "unit":        "COUNT",
+                    },
+                    {
+                        "ts_utc":      acq_ts,
+                        "metric_name": "cushing_satellite_cloud_cover_pct",
+                        "value":       analysis.cloud_cover_pct,
+                        "unit":        "PCT",
+                    },
+                    {
+                        "ts_utc":      acq_ts,
+                        "metric_name": "cushing_satellite_confidence",
+                        "value":       analysis.confidence,
+                        "unit":        "SCORE",
+                    },
+                    {
+                        "ts_utc":      acq_ts,
+                        "metric_name": "cushing_satellite_fill_fraction",
+                        "value":       analysis.fill_fraction,
+                        "unit":        "RATIO",
+                    },
+                ], source="COPERNICUS")
+
                 logger.info(
-                    "🛰️ Satellite analysis: %s → %.0f BBL (%.1f%% fill, conf=%.2f)",
+                    "🛰️ Satellite analysis: %s → %.0f BBL (%.1f%% fill, conf=%.2f, tanks=%d)",
                     pname, analysis.total_estimated_volume_bbl,
-                    analysis.fill_fraction * 100, analysis.confidence
+                    analysis.fill_fraction * 100, analysis.confidence,
+                    analysis.tanks_detected
                 )
 
-            # Clean up GeoTIFF to save disk
-            if tiff_path and os.path.exists(tiff_path):
-                os.remove(tiff_path)
+            # Clean up GeoTIFFs to save disk
+            for path in [tiff_path, sar_tiff_path]:
+                if path and os.path.exists(path):
+                    os.remove(path)
 
     _log_job("copernicus_s2", result, records)
 
@@ -239,6 +303,79 @@ def job_noaa_hurricanes() -> None:
             db.upsert_geopolitical_event(fake_article, sentiment)
             records += 1
     _log_job("noaa_hurricanes", result, records)
+
+
+# ---------------------------------------------------------------------------
+# Grid Power Pipeline jobs
+# ---------------------------------------------------------------------------
+
+def job_grid_ingest() -> None:
+    """Fetch latest SPP + ERCOT LMP/load data."""
+    logger.info("→ job_grid_ingest starting")
+    try:
+        from grid_pipeline.grid_ingestor import ingest_grid_data
+        df = ingest_grid_data(date="latest", write_db=True)
+        logger.info("✅ [grid_ingest] %d records ingested.", len(df) if df is not None else 0)
+    except Exception as e:
+        logger.error("❌ [grid_ingest] Failed: %s", e)
+
+
+def job_weather_ingest() -> None:
+    """Fetch hourly temperature data from Open-Meteo for Cushing + Houston."""
+    logger.info("→ job_weather_ingest starting")
+    try:
+        from grid_pipeline.weather_ingestor import ingest_weather
+        df = ingest_weather(days_back=1, write_db=True)
+        logger.info("✅ [weather_ingest] %d records ingested.", len(df) if df is not None else 0)
+    except Exception as e:
+        logger.error("❌ [weather_ingest] Failed: %s", e)
+
+
+def job_normalize_grid() -> None:
+    """Run weather normalization on grid data to produce industrial load proxy."""
+    logger.info("→ job_normalize_grid starting")
+    try:
+        from grid_pipeline.normalizer import normalize_load, add_zscore, _insert_proxy_to_db
+        import psycopg2
+        import pandas as pd
+
+        dsn = cfg["db_dsn"]
+        conn = psycopg2.connect(dsn)
+
+        # Load last 48h of hourly grid data
+        load_df = pd.read_sql("""
+            SELECT bucket_utc AS ts, iso,
+                   avg_load_mw AS raw_load_mw
+            FROM grid_load_1h
+            WHERE bucket_utc >= NOW() - INTERVAL '48 hours'
+            ORDER BY iso, bucket_utc
+        """, conn, parse_dates=["ts"])
+
+        # Load last 48h of weather
+        weather_df = pd.read_sql("""
+            SELECT ts, location, temperature_f
+            FROM weather_hourly
+            WHERE ts >= NOW() - INTERVAL '48 hours'
+            ORDER BY location, ts
+        """, conn, parse_dates=["ts"])
+
+        conn.close()
+
+        if load_df.empty:
+            logger.warning("No grid load data available for normalization.")
+            return
+        if weather_df.empty:
+            logger.warning("No weather data available for normalization.")
+            return
+
+        result = normalize_load(load_df, weather_df)
+        result = add_zscore(result)
+        rows = _insert_proxy_to_db(result)
+        logger.info("✅ [normalize_grid] %d proxy rows written.", rows)
+    except ImportError:
+        logger.warning("Grid pipeline not installed. Skipping normalization.")
+    except Exception as e:
+        logger.error("❌ [normalize_grid] Failed: %s", e)
 
 
 # ---------------------------------------------------------------------------
@@ -317,6 +454,35 @@ def build_scheduler() -> BlockingScheduler:
         name="NOAA Hurricane Alerts",
         max_instances=1,
         next_run_time=datetime.now(timezone.utc),
+    )
+
+    # Grid SPP + ERCOT: Every 5 minutes (real-time LMP/load)
+    scheduler.add_job(
+        job_grid_ingest,
+        IntervalTrigger(minutes=5),
+        id="grid_ingest",
+        name="Grid Power (SPP + ERCOT)",
+        max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
+    )
+
+    # Weather (Open-Meteo): Every hour
+    scheduler.add_job(
+        job_weather_ingest,
+        IntervalTrigger(hours=1),
+        id="weather_ingest",
+        name="Weather (Open-Meteo)",
+        max_instances=1,
+        next_run_time=datetime.now(timezone.utc),
+    )
+
+    # Normalization: Every 15 minutes
+    scheduler.add_job(
+        job_normalize_grid,
+        IntervalTrigger(minutes=15),
+        id="normalize_grid",
+        name="Grid Normalization (HVAC stripping)",
+        max_instances=1,
     )
 
     return scheduler
